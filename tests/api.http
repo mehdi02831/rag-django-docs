@@ -1,27 +1,35 @@
-### Health
+### Health (no key needed)
 GET http://127.0.0.1:8000/health
 
-### Answerable question
+### Ready: is Ollama up? (no key needed)
+GET http://127.0.0.1:8000/ready
+
+### Answerable question (direct to the API)
 POST http://127.0.0.1:8000/ask
+Content-Type: application/json
+X-API-Key: {{apiKey}}
+
+{"question": "How do I write a custom middleware class?"}
+
+### Unanswerable question (direct, should refuse)
+POST http://127.0.0.1:8000/ask
+Content-Type: application/json
+X-API-Key: {{apiKey}}
+
+{"question": "How do I integrate Stripe payments in Django?"}
+
+### Search only (direct)
+GET http://127.0.0.1:8000/search?q=file uploads&k=5
+X-API-Key: {{apiKey}}
+
+### n8n: middleware (should end on "answered")
+POST http://localhost:5678/webhook-test/ask
 Content-Type: application/json
 
 {"question": "How do I write a custom middleware class?"}
 
-### Unanswerable question (should refuse)
-POST http://127.0.0.1:8000/ask
-Content-Type: application/json
-
-{"question": "How do I integrate Stripe payments in Django?"}
-
-### Search only
-GET http://127.0.0.1:8000/search?q=file uploads&k=5
-
-
-### n8n test
+### n8n: Stripe (should end on "escalate")
 POST http://localhost:5678/webhook-test/ask
 Content-Type: application/json
 
 {"question": "How do I integrate Stripe payments in Django?"}
-
-###
-GET http://127.0.0.1:8000/health

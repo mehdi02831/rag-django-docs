@@ -48,6 +48,7 @@ def answer(question: str, k: int = 5):
         return {"answer": "I don't know based on the documentation.", "sources": [], "best": best, "cited_ok": True}
     context = "\n\n".join(f"[{i+1}] ({c['source']})\n{c['text']}" for i, c in enumerate(ctx))
     r = requests.post(OLLAMA, json={
+        "options": {"temperature": 0, "seed": 42},
         "model": MODEL,
         "stream": False,
         "think": False,
@@ -61,7 +62,8 @@ def answer(question: str, k: int = 5):
 
     cited = sorted({int(n) for n in re.findall(r"\[(\d+)\]", text) if 1 <= int(n) <= len(ctx)})
     return {"answer": text, "sources": [ctx[n-1]["source"] for n in cited],
-            "best": best, "cited_ok": bool(cited) or text.startswith("I don't know")}
+            "best": best, "cited_ok": bool(cited) or text.startswith("I don't know"),
+            "passages": [{"n": n, "source": ctx[n-1]["source"], "text": ctx[n-1]["text"]} for n in cited]}
 
 if __name__ == "__main__":
     import sys

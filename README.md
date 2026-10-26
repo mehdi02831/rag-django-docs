@@ -12,28 +12,34 @@ documentation. Everything runs locally: no paid APIs, no data leaves the machine
       -> FastAPI (/ask, /search, /health)  [Docker]
       -> n8n workflow: webhook -> /ask -> escalate refusals
 
-## Retrieval results (20 answerable questions)
+## Retrieval results (40 answerable questions)
 
-| Variant | recall@1 | recall@5 | recall@10 | MRR | latency/query |
+Labels were widened for 4 questions after inspecting failures (class-based views,
+F expressions, 404, database index). Both tables are shown. The ranking between
+variants is the reliable part; absolute scores in the second table are more lenient.
+
+| Variant | recall@1 | recall@5 | recall@10 | MRR | latency |
 |---|---|---|---|---|---|
-| Dense only | 0.60 | 0.95 | 0.95 | 0.746 | 8 ms |
-| BM25 only | 0.50 | 0.85 | 1.00 | 0.658 | 6 ms |
-| Hybrid (RRF) | 0.65 | 0.95 | 0.95 | 0.777 | 17 ms |
-| Hybrid + cross-encoder rerank | 0.45 | 0.90 | 0.95 | 0.636 | 1687 ms |
+| Dense | 0.60 -> 0.65 | 0.95 -> 0.97 | 0.97 -> 0.97 | 0.749 -> 0.781 | 7 ms |
+| BM25 | 0.55 -> 0.60 | 0.88 -> 0.95 | 0.95 -> 1.00 | 0.685 -> 0.741 | 3 ms |
+| **Hybrid (RRF)** | 0.68 -> **0.75** | 0.93 -> 0.97 | 0.95 -> 0.97 | 0.787 -> **0.852** | 13 ms |
+| Hybrid + rerank | 0.57 -> 0.68 | 0.93 -> 0.97 | 0.95 -> 0.97 | 0.710 -> 0.795 | 1834 ms |
 
-Hybrid is best, but its margin over dense is one question, which is within noise at n=20.
-The off-the-shelf reranker made results worse and about 100x slower, so it is optional and off.
+(before -> after label correction). Hybrid is about 4 questions ahead of dense at
+rank 1. The cross-encoder does not beat hybrid and is about 140x slower.
+Remaining miss: "run code after a model is saved" (vocabulary gap; the ReAct agent
+fixed it on one example, not measured on the full set).
 
-## Generation results (20 answerable + 3 unanswerable)
+## Generation results (40 answerable + 10 unanswerable)
 
-| Pipeline | false refusals | false answers | s/question |
-|---|---|---|---|
-| Manual | 0/20 | 0/3 | 5.1 |
-| LangChain | 0/20 | 0/3 | 1.8 |
-| LlamaIndex | 1/20 | 0/3 | 12.7 |
+| Metric | Before label fix | After |
+|---|---|---|
+| False refusals | 0/40 | 0/40 |
+| False answers | 1/10 first run, 0/10 later | 0/10 |
+| Answered, cited none of the expected files | 5-6 | 2 |
 
-Same retrieval in all three: frameworks changed convenience and latency, not quality.
-Speed differences are unexplained and unverified.
+Runs use temperature 0 and a fixed seed; results were identical across repeated runs.
+7 of the 10 unanswerable questions were never used to tune the prompt.
 
 ## ReAct agent
 

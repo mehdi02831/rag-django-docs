@@ -1,4 +1,6 @@
 .venv/
 data/
 __pycache__/
+*.pyc
 .env
+n8n_backup.tgz

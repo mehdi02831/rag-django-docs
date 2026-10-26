@@ -1,0 +1,50 @@
+{"q": "How do I run several database operations so they all succeed or all roll back?", "sources": ["topics/db/transactions.txt"]}
+{"q": "How do I write a custom middleware class?", "sources": ["topics/http/middleware.txt"]}
+{"q": "What is the difference between select_related and prefetch_related?", "sources": ["ref/models/querysets.txt", "topics/db/optimization.txt"]}
+{"q": "How do I protect my forms against cross-site request forgery?", "sources": ["ref/csrf.txt"]}
+{"q": "How do I cache the output of a single view?", "sources": ["topics/cache.txt"]}
+{"q": "How do I create and apply a database migration?", "sources": ["topics/migrations.txt"]}
+{"q": "How do I compute the average of a field across all rows?", "sources": ["topics/db/aggregation.txt"]}
+{"q": "How do I run code automatically after a model instance is saved?", "sources": ["topics/signals.txt"]}
+{"q": "How do I store session data in the database or cache?", "sources": ["topics/http/sessions.txt"]}
+{"q": "How do I send an email from Django?", "sources": ["topics/email.txt"]}
+{"q": "How do I make text in my templates translatable?", "sources": ["topics/i18n/translation.txt"]}
+{"q": "How do I check my project is safe to deploy to production?", "sources": ["howto/deployment/checklist.txt"]}
+{"q": "How do I require login for a view?", "sources": ["topics/auth/default.txt"]}
+{"q": "How do I add a database index on a model field?", "sources": ["ref/models/indexes.txt", "ref/models/options.txt", "ref/models/fields.txt"]}
+{"q": "How do I use F expressions to update a field based on its current value?", "sources": ["ref/models/expressions.txt", "ref/models/instances.txt", "topics/db/queries.txt"]}
+{"q": "How do I handle file uploads?", "sources": ["topics/http/file-uploads.txt"]}
+{"q": "How do I write tests that use a test client to make requests?", "sources": ["topics/testing/tools.txt"]}
+{"q": "How do I customize the Django admin list display?", "sources": ["ref/contrib/admin/index.txt"]}
+{"q": "How do I map a URL pattern to a view?", "sources": ["topics/http/urls.txt"]}
+{"q": "How do I create a custom management command?", "sources": ["howto/custom-management-commands.txt"]}
+{"q": "How do I deploy Django on Kubernetes with Helm charts?", "sources": []}
+{"q": "How do I integrate Stripe payments in Django?", "sources": []}
+{"q": "What is the best Python web framework for machine learning?", "sources": []}
+{"q": "How do I filter a queryset with multiple conditions?", "sources": ["topics/db/queries.txt"]}
+{"q": "How do I create a form from a model?", "sources": ["topics/forms/modelforms.txt"]}
+{"q": "How do I use class-based views to show a list of objects?", "sources": ["topics/class-based-views/index.txt", "ref/class-based-views/generic-display.txt", "topics/class-based-views/generic-display.txt"]}
+{"q": "How do I serve static files like CSS and images?", "sources": ["howto/static-files/index.txt"]}
+{"q": "What does the ALLOWED_HOSTS setting do?", "sources": ["ref/settings.txt"]}
+{"q": "How do I paginate a long list of results?", "sources": ["topics/pagination.txt"]}
+{"q": "How do I show one-time messages to users after an action?", "sources": ["ref/contrib/messages.txt"]}
+{"q": "How do I write a custom template tag?", "sources": ["howto/custom-template-tags.txt"]}
+{"q": "How do I use a custom user model?", "sources": ["topics/auth/customizing.txt"]}
+{"q": "How do I run a raw SQL query?", "sources": ["topics/db/sql.txt"]}
+{"q": "How do I configure logging?", "sources": ["topics/logging.txt"]}
+{"q": "How do I add a custom manager to a model?", "sources": ["topics/db/managers.txt"]}
+{"q": "How do I use multiple databases?", "sources": ["topics/db/multi-db.txt"]}
+{"q": "How do I serialize model instances to JSON?", "sources": ["topics/serialization.txt"]}
+{"q": "How do I create a superuser?", "sources": ["ref/django-admin.txt"]}
+{"q": "How do I return a 404 if an object does not exist?", "sources": ["topics/http/shortcuts.txt", "intro/tutorial03.txt", "topics/http/views.txt"]}
+{"q": "How do I generate an RSS feed?", "sources": ["ref/contrib/syndication.txt"]}
+{"q": "How do I output a CSV file from a view?", "sources": ["howto/outputting-csv.txt"]}
+{"q": "How do I write asynchronous views?", "sources": ["topics/async.txt"]}
+{"q": "How do I add validation to a model field?", "sources": ["ref/validators.txt", "ref/models/instances.txt"]}
+{"q": "How do I set up periodic background tasks with Celery?", "sources": []}
+{"q": "How do I build a GraphQL API with Graphene?", "sources": []}
+{"q": "How do I write a serializer in Django REST framework?", "sources": []}
+{"q": "How do I deploy Django to AWS Elastic Beanstalk?", "sources": []}
+{"q": "How do I add full-text search with Elasticsearch?", "sources": []}
+{"q": "How do I send SMS messages with Twilio?", "sources": []}
+{"q": "How do I use Tailwind CSS with Django?", "sources": []}

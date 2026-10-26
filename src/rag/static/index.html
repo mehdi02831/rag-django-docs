@@ -104,6 +104,14 @@
     .wait::after { content: ""; display: inline-block; width: 0.6em; height: 0.6em; margin-left: 8px;
                    border-radius: 50%; background: var(--green); animation: pulse 1s ease-in-out infinite; }
     @keyframes pulse { 0%,100% { opacity: 0.25; } 50% { opacity: 1; } }
+
+    sup.ref { cursor: pointer; }
+.passages { margin-top: 10px; max-width: 66ch; }
+.passages details { border: 1px solid var(--line); border-radius: 8px; margin-top: 6px; }
+.passages summary { cursor: pointer; padding: 7px 12px; font-size: 0.85rem; color: var(--muted); }
+.passages details[open] summary { color: var(--ink); }
+.passages pre { margin: 0; padding: 10px 12px; white-space: pre-wrap; font-size: 0.8rem;
+                line-height: 1.5; border-top: 1px solid var(--line); overflow-x: auto; }
   }
 </style>
 </head>
@@ -150,7 +158,7 @@ function inline(s) {
   s = s.replace(/:\w+:`~?([^`]+)`/g, '<code>$1</code>');        // Sphinx roles like :ref:`x`
   s = s.replace(/``([^`]+)``/g, '<code>$1</code>').replace(/`([^`]+)`/g, '<code>$1</code>');
   s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
-  s = s.replace(/\[(\d+)\]/g, '<sup class="ref">$1</sup>');
+    s = s.replace(/\[(\d+)\]/g, '<sup class="ref" data-n="$1" title="Show passage $1">$1</sup>');
   return s;
 }
 
@@ -177,6 +185,34 @@ function add(html, cls) {
   return el;
 }
 
+async function checkReady() {
+  try {
+    const r = await fetch('/ready');
+    if (r.ok) return null;
+    return (await r.json()).reason;
+  } catch {
+    return 'The API is not reachable.';
+  }
+}
+
+async function post(question) {
+  const attempt = () => fetch('/ask', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json',
+               'X-API-Key': sessionStorage.getItem('key') || '' },
+    body: JSON.stringify({ question })
+  });
+  let res = await attempt();
+  if (res.status === 401) {
+    const k = prompt('Enter the access key');
+    if (!k) throw new Error('An access key is required.');
+    sessionStorage.setItem('key', k);
+    res = await attempt();
+    if (res.status === 401) { sessionStorage.removeItem('key'); throw new Error('The access key is wrong.'); }
+  }
+  return res;
+}
+
 async function ask(question) {
   document.getElementById('empty')?.remove();
   add(esc(question), 'q');
@@ -189,11 +225,9 @@ async function ask(question) {
   send.disabled = true;
 
   try {
-    const res = await fetch('/ask', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ question })
-    });
+      const problem = await checkReady();
+    if (problem) throw new Error(problem);
+        const res = await post(question);
     if (!res.ok) throw new Error('The server answered with status ' + res.status + '.');
     const data = await res.json();
     wait.remove();
@@ -201,19 +235,28 @@ async function ask(question) {
     if (data.answer.includes("I don't know based on the documentation")) {
       add('<strong>The documentation doesn\'t cover this.</strong>Try different wording, or ask about a Django feature by name.', 'notice');
     } else {
-      let html = '<div class="body">' + render(data.answer) + '</div>';
+           let html = '<div class="body">' + render(data.answer) + '</div>';
       if (data.sources.length) {
         const unique = [...new Set(data.sources)];
         html += '<div class="sources"><span class="label">Sources</span>' +
           unique.map(s => '<a href="' + docUrl(s) + '" target="_blank" rel="noopener">' +
                           esc(s.replace(/\.txt$/, '')) + '</a>').join('') + '</div>';
       }
-      add(html, 'a');
+      if (data.passages && data.passages.length) {
+        html += '<div class="passages">' + data.passages.map(p =>
+          '<details data-n="' + p.n + '"><summary>Passage ' + p.n + ' from ' +
+          esc(p.source.replace(/\.txt$/, '')) + '</summary><pre>' + esc(p.text) + '</pre></details>'
+        ).join('') + '</div>';
+      }
+      const el = add(html, 'a');
+      el.querySelectorAll('sup.ref').forEach(s => s.addEventListener('click', () => {
+        const d = el.querySelector('details[data-n="' + s.dataset.n + '"]');
+        if (d) { d.open = true; d.scrollIntoView({ block: 'nearest' }); }
+      }));
     }
   } catch (err) {
     wait.remove();
-    add('Could not get an answer. ' + esc(err.message) +
-        ' Check that the API and Ollama are running, then try again.', 'error');
+    add('Could not get an answer. ' + esc(err.message), 'error');  
   } finally {
     clearInterval(tick);
     send.disabled = false;
