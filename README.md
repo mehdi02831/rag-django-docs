@@ -1,22 +1,46 @@
 # Django Docs RAG: local, measured
 
 A retrieval-augmented question-answering system over the official Django
-documentation. Everything runs locally: no paid APIs, no data leaves the machine.
+documentation. Everything runs locally: no paid APIs, and no question or document
+leaves the machine at query time. Every answer lists the passages it was built from.
+
+Tested on one machine (Windows, 16 GB RAM, RTX 5060 with 8 GB VRAM). All timings below come from it.
 
 ## Architecture
 
-    Django docs (.txt) -> paragraph chunking (~1000 chars, release notes excluded)
+    Django docs (.txt) -> paragraph chunking (~1000 chars, release notes excluded, 5,550 chunks)
       -> embeddings (all-MiniLM-L6-v2) + BM25 index
       -> hybrid retrieval (Reciprocal Rank Fusion)
-      -> local LLM (Ollama, qwen3.5:4b) with a strict grounded prompt
-      -> FastAPI (/ask, /search, /health)  [Docker]
-      -> n8n workflow: webhook -> /ask -> escalate refusals
+      -> local LLM (Ollama, qwen3.5:4b, temperature 0, fixed seed) with a strict grounded prompt
+      -> FastAPI: /  (chat page), /ask, /search, /ready, /health      [Docker]
+      -> n8n workflow: webhook -> /ask -> route refusals to "escalate"
+
+Features:
+
+- **Chat page** at `/`, served by the API itself (no external requests). Answers carry
+  numbered citations; clicking one opens the exact passage the model was given.
+- **Refusal**: when the documentation does not cover a question, the system says so
+  instead of guessing.
+- **`/ready`** reports whether the language model is reachable and installed.
+- **API key** (`X-API-Key`) required on `/ask` and `/search`.
+- **n8n** routes refused questions to an escalation branch (tested by hand).
+
+## Evaluation set
+
+50 questions written for this project: 40 answerable (each with the Django doc file(s)
+that answer it) and 10 unanswerable (Stripe, Kubernetes, Celery, GraphQL, ...). A
+retrieval hit means the right file appears in the top k. One answerable question is
+2.5 points. `eval_set/questions.before.jsonl` is the label file before the correction below.
+
+### Label correction
+
+After the first full run, 4 labels (class-based views, F expressions, 404, database
+index) were widened because the system cited other pages that also answer the question.
+The added pages were checked by matching headings and code examples in the docs; they
+were not read in full. Both result sets are shown (before -> after). The ranking between
+variants is the reliable part; the absolute "after" scores are more lenient.
 
 ## Retrieval results (40 answerable questions)
-
-Labels were widened for 4 questions after inspecting failures (class-based views,
-F expressions, 404, database index). Both tables are shown. The ranking between
-variants is the reliable part; absolute scores in the second table are more lenient.
 
 | Variant | recall@1 | recall@5 | recall@10 | MRR | latency |
 |---|---|---|---|---|---|
@@ -25,59 +49,103 @@ variants is the reliable part; absolute scores in the second table are more leni
 | **Hybrid (RRF)** | 0.68 -> **0.75** | 0.93 -> 0.97 | 0.95 -> 0.97 | 0.787 -> **0.852** | 13 ms |
 | Hybrid + rerank | 0.57 -> 0.68 | 0.93 -> 0.97 | 0.95 -> 0.97 | 0.710 -> 0.795 | 1834 ms |
 
-(before -> after label correction). Hybrid is about 4 questions ahead of dense at
-rank 1. The cross-encoder does not beat hybrid and is about 140x slower.
-Remaining miss: "run code after a model is saved" (vocabulary gap; the ReAct agent
-fixed it on one example, not measured on the full set).
+Hybrid is about 4 questions ahead of dense at rank 1, and has the best MRR. A
+cross-encoder reranker did not beat hybrid and is about 140x slower on CPU (it was
+never tried on the GPU), so it is optional and off. One question is still missed by
+dense and hybrid: "run code after a model is saved" (a vocabulary gap: the docs say
+"signal" and `post_save`).
 
 ## Generation results (40 answerable + 10 unanswerable)
 
 | Metric | Before label fix | After |
 |---|---|---|
-| False refusals | 0/40 | 0/40 |
-| False answers | 1/10 first run, 0/10 later | 0/10 |
+| False refusals (answerable but refused) | 0/40 | 0/40 |
+| False answers (unanswerable but answered) | 1/10 in one run, 0/10 in later runs | 0/10 |
 | Answered, cited none of the expected files | 5-6 | 2 |
 
-Runs use temperature 0 and a fixed seed; results were identical across repeated runs.
-7 of the 10 unanswerable questions were never used to tune the prompt.
+Runs use temperature 0 and a fixed seed, and repeated runs of the evaluation gave
+the same lists. Before that setting, the same Celery question was answered once and
+refused once. Only 3 of the 10 unanswerable questions were used while tuning the
+prompt; the other 7 were not. Ten questions are too few to quote a refusal rate.
+
+"Cited none of the expected files" is a file-level check, so a correct answer built
+from an unlisted page counts against the system. Of the 2 remaining cases, one is the
+retrieval miss above; the other was not investigated.
+
+## Framework comparison (first 23-question set)
+
+The same retrieval and prompt were wrapped in LangChain and in LlamaIndex.
+
+| Pipeline | false refusals | false answers | s/question |
+|---|---|---|---|
+| Manual | 0/20 | 0/3 | 5.1 |
+| LangChain | 0/20 | 0/3 | 1.8 |
+| LlamaIndex | 1/20 | 0/3 | 12.7 |
+
+Quality was the same except one hedged LlamaIndex answer; the frameworks changed
+convenience and latency, not accuracy. The speed differences are unexplained.
 
 ## ReAct agent
 
-A hand-written agent loop (tool: `search_docs`) rewrote one query and fixed the single
-retrieval miss ("run code after a model is saved" -> `post_save`). That is one example,
-not a measured improvement. Not yet benchmarked on the full set.
+A hand-written agent loop (tool: `search_docs`) rewrote one query and fixed the
+retrieval miss above ("run code after a model is saved" -> `post_save`). It was run on
+3 questions only. It has not been benchmarked on the full set, so it is not a
+measured improvement.
 
 ## Failure analysis
 
 - Vocabulary gap: dense and BM25 both miss questions that avoid the docs' own terms.
-- A "verify with the LLM" step was tried and dropped: the 4B model gave false NOs.
-- A strict prompt stopped an early hallucinated Stripe answer; tuned on that case,
-  so the 0/3 false-answer result is partly circular.
-- Answers sometimes include claims without citations (model drifting from the prompt).
-- Labels are file-level, so a correct answer from an unlisted file can count as a miss.
+- An LLM "verifier" step was tried and dropped: the 4B model answered NO to valid answers.
+- A strict prompt stopped an early hallucinated Stripe answer. It was tuned on that
+  case, which is why only the 7 later unanswerable questions count as a fair test.
+- Without a fixed seed, refusals and the "cited none" count changed between runs.
+- Answers sometimes include a claim not found in the cited passage. The clickable
+  passages exist so a reader can check, but nothing verifies it automatically.
+- A silent refusal hid a bug: the n8n node sent an empty question and the API
+  answered "I don't know". Empty questions are now rejected with an error (422).
 
 ## Limitations
 
-- Only 20 answerable and 3 unanswerable questions; one question = 5 points.
-- Outputs vary between runs (sampling).
+- 40 answerable and 10 unanswerable questions: small, with labels partly written from
+  memory and 4 widened after looking at failures.
 - Citation correctness is not verified automatically.
-- n8n flow tested by hand only.
+- Only English questions were tested.
+- One shared API key, no rate limiting, no HTTPS, one request at a time: do not
+  expose this to the internet.
+- The Docker setup depends on Ollama running on the host machine.
+- Source links in the chat page are built from file paths and not all checked.
+- n8n was tested by hand only. Check n8n's licence terms before any commercial use.
 
-## RGPD / privacy
+## Privacy (RGPD)
 
-- All processing is local: embeddings, LLM (Ollama) and n8n run on the machine.
-- No external API calls at query time. Models are downloaded once from Hugging Face.
+- All processing is local: embeddings, the LLM (Ollama), the API and n8n run on the machine.
+- No external API call at query time. Models are downloaded once from Hugging Face.
 - The corpus is public documentation; no personal data is ingested.
-- Questions are not stored by the API. n8n keeps execution data locally by default,
-  so set a retention policy before using real user questions.
+- The API does not store questions. n8n keeps execution data locally by default, so
+  set a retention policy before using real user questions.
 - n8n's optional AI Assistant sends data to an external provider and is not used.
+- This describes the design, not legal advice.
 
 ## Run
 
-    ollama pull qwen3.5:4b
-    python src/rag/build_index.py
-    docker compose up --build
-    # n8n: docker run -it --rm -p 5678:5678 -v n8n_data:/home/node/.n8n docker.n8n.io/n8nio/n8n
+1. Install Ollama, then `ollama pull qwen3.5:4b`.
+2. Clone the Django docs (not committed): `git clone --depth 1 https://github.com/django/django.git data/django`
+3. Create a key and put it in `.env` (never commit it):
 
-The Django docs are not committed. Clone them into `data/django` (BSD-licensed project).
-Check n8n's licence terms before any commercial use.
+       python -c "import secrets; print(secrets.token_urlsafe(32))"
+       # .env:  API_KEY=<the value>
+
+4. Build the index, then start the API:
+
+       python src/rag/build_index.py
+       docker compose up --build
+
+5. Open `http://127.0.0.1:8000` (chat page) and `http://127.0.0.1:8000/ready`.
+   Direct API calls need the header `X-API-Key`.
+6. Evaluation: `python src/rag/run_eval.py` (retrieval), `python src/rag/eval_gen.py` (generation).
+7. n8n (optional):
+
+       docker run -it --rm -p 5678:5678 -v n8n_data:/home/node/.n8n docker.n8n.io/n8nio/n8n
+
+   Import `n8n/workflow.json`, then create a Header Auth credential named `X-API-Key`
+   for the HTTP Request node.
