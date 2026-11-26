@@ -5,7 +5,9 @@ services:
       - "8000:8000"
     restart: unless-stopped
     environment:
-      OLLAMA_URL: http://host.docker.internal:11434
-      API_KEY: ${API_KEY}
+      OLLAMA_URL: ${OLLAMA_URL:?set OLLAMA_URL in .env}
+      API_KEY: ${API_KEY:?set API_KEY in .env}
     extra_hosts:
+      # Only useful when Ollama runs on the same Linux host as Docker.
+      # In the VirtualBox VM, OLLAMA_URL points at Windows (10.0.2.2) instead.
       - "host.docker.internal:host-gateway"
