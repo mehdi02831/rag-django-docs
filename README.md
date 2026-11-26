@@ -119,7 +119,7 @@ measured improvement.
 ## Privacy (RGPD)
 
 - All processing is local: embeddings, the LLM (Ollama), the API and n8n run on the machine.
-- No external API call at query time. Models are downloaded once from Hugging Face.
+- No external API call at query time. Models are downloaded from Hugging Face when the API container first starts, and again if the container is recreated.
 - The corpus is public documentation; no personal data is ingested.
 - The API does not store questions. n8n keeps execution data locally by default, so
   set a retention policy before using real user questions.

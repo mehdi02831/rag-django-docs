@@ -60,9 +60,9 @@ curl -s -o /dev/null -w "%{http_code}\n" -H "X-API-Key: $KEY" "http://127.0.0.1:
 | Files in `data/` owned by root | `sudo chown -R "$USER:$USER" data` |
 | Container stays `Exited` after `docker kill` / `docker stop` | Manual stop suspends the restart policy; `scripts/rag.sh start`. A crash (process killed from outside) restarts it by itself |
 | Index build fails with pip/torch errors | Do not build with the VM's Python 3.14; use the container above |
-| Container recreated with no internet | It downloads the embedding model at startup (see limitations) |
+| Container recreated with no internet | It downloads two models (embedding + reranker) at startup (see limitations) |
 
 ## 6. Known limitations
 - Port 8000 is published on all interfaces until Mission 2 binds it behind a proxy.
-- The embedding model is fetched from Hugging Face when the container starts; a recreated container needs internet.
+- The embedding and reranking models are fetched from Hugging Face when the container starts; a recreated container needs internet.
 - Backup/restore: not written yet (Mission 5).
