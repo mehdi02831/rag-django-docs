@@ -149,3 +149,36 @@ measured improvement.
 
    Import `n8n/workflow.json`, then create a Header Auth credential named `X-API-Key`
    for the HTTP Request node.
+
+## Run on an Ubuntu VM (VirtualBox, tested 2026-11-26)
+
+The Run steps above assume Python works on the host and Ollama is on the same machine.
+On an Ubuntu 26.04 VM with Ollama on the Windows host, steps 3 and 4 change:
+
+- `.env` needs two values: `API_KEY` and `OLLAMA_URL` (see `.env.example`). Under VirtualBox NAT the
+  Windows host is `http://10.0.2.2:11434`; `host.docker.internal` would point at the VM itself.
+- The index is built inside a `python:3.12-slim` container, because the VM's Python 3.14 is newer than
+  the libraries support.
+- `scripts/rag.sh start|stop|status` wraps `docker compose` and waits for `/ready`.
+
+Full steps, tests and troubleshooting: `docs/runbook.md`. Raw numbers: `docs/measurements.md`.
+
+### Measurements (Mission 1)
+
+The language model ran on the Windows host through Ollama, not in the VM.
+
+| Measure | Result |
+|---|---|
+| Hands-off time, clean clone to `/ready` | about 13 min 23 s (index build 7 min 42 s, image build 4 min 12 s, start to ready 20 s) |
+| Image size / free disk after build | 2.08 GB / 6.5 GB of a 24 GB disk |
+| Process killed from outside Docker | container restarted by itself |
+| `docker kill` (manual stop) | stays stopped; restart policy is suspended |
+| VM reboot, no manual action | container up 18 s after boot, `/ready` true |
+| Auth | `/search` without key: 401; with key: 200 |
+
+### Limitations of this deployment
+
+- Port 8000 is published on all interfaces until the reverse proxy (Mission 2).
+- The embedding and reranking models are downloaded when the container starts; a recreated container needs internet.
+- No HTTPS, monitoring or backups yet.
+- Not measured: `/ask` latency in the VM, boot-to-first-ready timing beyond the 18 s container start.
