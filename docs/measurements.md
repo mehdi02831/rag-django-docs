@@ -35,4 +35,15 @@ Only times taken inside a single command are reported; times that include waitin
 | Rate limit (5 r/s per IP, burst 10): 30 quick requests | 12 x 200, 18 x 429 |
 | API recreated behind the proxy | `/ready` true through Nginx; models stayed in the `hf_cache` volume |
 
-Not measured yet: Windows-side checks, `/ask` latency, boot-to-first-ready timing.
+## Mission 2: Windows side and host firewall
+
+| Measure | Result |
+|---|---|
+| Browser on Windows via VirtualBox forward 127.0.0.1:8443 to VM:443 | `{"status":"ok"}`; certificate SHA-256 in the browser equals the one printed by openssl on the VM |
+| `/search` without key from Windows (curl.exe -k) | 401 |
+| ufw enabled, default deny incoming, only 22/tcp allowed | active, enabled at boot |
+| HTTPS from Windows with no 443 rule in ufw | still reachable: Docker-published ports bypass ufw |
+| SSH from Windows after a VM restart with ufw enabled | works |
+| Stack after a Windows and VM restart, no manual action | both containers up, `/ready` true |
+
+Not measured yet: `/ask` latency, boot-to-first-ready timing.

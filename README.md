@@ -178,7 +178,7 @@ The language model ran on the Windows host through Ollama, not in the VM.
 
 ### Limitations of this deployment
 
-- Port 8000 is published on all interfaces until the reverse proxy (Mission 2).
+- Port 8000 is bound to 127.0.0.1; the public entry is Nginx on 80/443 (self-signed certificate).
 - The embedding and reranking models are downloaded when the container starts; a recreated container needs internet.
-- No HTTPS, monitoring or backups yet.
+- No monitoring or backups yet.
 - Not measured: `/ask` latency in the VM, boot-to-first-ready timing beyond the 18 s container start.

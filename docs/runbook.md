@@ -63,6 +63,66 @@ curl -s -o /dev/null -w "%{http_code}\n" -H "X-API-Key: $KEY" "http://127.0.0.1:
 | Container recreated with no internet | It downloads two models (embedding + reranker) at startup (see limitations) |
 
 ## 6. Known limitations
-- Port 8000 is published on all interfaces until Mission 2 binds it behind a proxy.
+- Port 8000 is bound to 127.0.0.1; the public entry is Nginx on 80/443 (see section 7).
 - The embedding and reranking models are fetched from Hugging Face when the container starts; a recreated container needs internet.
 - Backup/restore: not written yet (Mission 5).
+
+## 7. Reverse proxy, HTTPS and firewall (Mission 2)
+
+Files: `proxy/default.conf` (Nginx), `docker-compose.yml` (api, nginx, `hf_cache` volume),
+`proxy/certs/` (certificate and key, ignored by Git, never commit them).
+
+### Certificate (self-signed, 365 days)
+```bash
+mkdir -p proxy/certs
+openssl req -x509 -newkey rsa:2048 -nodes -days 365 \
+  -keyout proxy/certs/rag.key -out proxy/certs/rag.crt \
+  -subj "/CN=ubuntu2026" \
+  -addext "subjectAltName=DNS:localhost,DNS:ubuntu2026,IP:127.0.0.1,IP:10.0.2.15"
+chmod 600 proxy/certs/rag.key
+```
+The certificate made on 2026-11-28 expires on 2027-11-28. To renew: run the command again, then
+`docker compose restart nginx`. Browsers warn about a self-signed certificate; that is expected.
+
+### Start and validate
+```bash
+docker run --rm -v "$PWD/proxy/default.conf:/etc/nginx/conf.d/default.conf:ro" \
+  -v "$PWD/proxy/certs:/etc/nginx/certs:ro" nginx:alpine nginx -t     # validate before restarting
+docker compose up -d
+scripts/rag.sh wait
+curl -s --cacert proxy/certs/rag.crt https://127.0.0.1/health
+```
+
+### Reach it from Windows (VirtualBox NAT)
+Add a port-forward rule: host 127.0.0.1:8443 to guest 10.0.2.15:443, then open
+`https://127.0.0.1:8443/health`. Compare the certificate SHA-256 in the browser with
+`openssl x509 -in proxy/certs/rag.crt -noout -fingerprint -sha256` on the VM.
+
+### What the proxy does
+- HTTP on port 80 redirects (301) to HTTPS.
+- Security headers: nosniff, X-Frame-Options DENY, Referrer-Policy no-referrer, HSTS with
+  max-age=300 (short on purpose, so a local browser is not locked into HTTPS for other services);
+  no Nginx version in the `Server` header.
+- Rate limit: 5 requests/second per client IP, burst 10, rejected requests get 429.
+  Behind VirtualBox NAT every request from the Windows host arrives from the same address
+  (10.0.2.2), so they all share one bucket.
+- Nginx resolves `api` through Docker's DNS (`resolver 127.0.0.11`), so the API container can be
+  recreated without restarting Nginx.
+
+### Firewall
+```bash
+sudo ufw default deny incoming && sudo ufw default allow outgoing
+sudo ufw allow 22/tcp && sudo ufw allow 80/tcp && sudo ufw allow 443/tcp
+sudo ufw --force enable
+```
+Docker-published ports bypass ufw (observed here: 443 was reachable from Windows while ufw had
+no rule for it, as Docker's documentation warns). The protection for the API is the loopback
+binding `127.0.0.1:8000:8000` in `docker-compose.yml`. Never publish a port without the
+`127.0.0.1:` prefix unless it is meant to be public.
+
+### Extra troubleshooting
+| Symptom | Cause / fix |
+|---|---|
+| Browser certificate warning | Expected with a self-signed certificate |
+| 429 during tests | Rate limit; wait a second or lower the request rate |
+| `nginx -t` fails | Fix `proxy/default.conf` before `docker compose up -d` |
