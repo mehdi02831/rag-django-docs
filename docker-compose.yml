@@ -11,7 +11,8 @@ services:
       # Only useful when Ollama runs on the same Linux host as Docker.
       - "host.docker.internal:host-gateway"
     volumes:
-      - hf_cache:/root/.cache/huggingface   # models survive container recreation
+      - ./data/index:/app/data/index:ro      # the index lives outside the image
+      - hf_cache:/root/.cache/huggingface    # models survive container recreation
 
   nginx:
     image: nginx:alpine

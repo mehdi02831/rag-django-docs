@@ -1,3 +1,8 @@
-.venv
-data/django
-__pycache__
+.git
+.env
+.venv/
+data/
+proxy/
+n8n_backup.tgz
+__pycache__/
+*.pyc

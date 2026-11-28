@@ -22,7 +22,11 @@ status() {
 }
 
 case "${1:-}" in
-  start)  docker compose up -d; wait_ready ;;
+  start)
+    for f in data/index/emb.npy data/index/chunks.jsonl; do
+      [ -s "$f" ] || { echo "missing $f: build the index first (docs/runbook.md, section 2)"; exit 1; }
+    done
+    docker compose up -d; wait_ready ;;
   stop)   docker compose stop ;;
   status) status ;;
   wait)   wait_ready ;;
