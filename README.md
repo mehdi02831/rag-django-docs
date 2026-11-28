@@ -169,7 +169,7 @@ The language model ran on the Windows host through Ollama, not in the VM.
 
 | Measure | Result |
 |---|---|
-| Hands-off time, clean clone to `/ready` | about 13 min 23 s (index build 7 min 42 s, image build 4 min 12 s, start to ready 20 s) |
+| Single-command build steps (Django docs clone, index build, image build) | about 12 min 20 s (26 s + 7 min 42 s + 4 min 12 s); warm container recreate to first working `/search`: 17.5 s |
 | Image size / free disk after build | 2.08 GB / 6.5 GB of a 24 GB disk |
 | Process killed from outside Docker | container restarted by itself |
 | `docker kill` (manual stop) | stays stopped; restart policy is suspended |
