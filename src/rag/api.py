@@ -1,16 +1,14 @@
-from fastapi import FastAPI
-from pydantic import BaseModel
-from generate import answer
-from search import hybrid_search
-from pathlib import Path
-from fastapi.responses import FileResponse
 import os
-import requests
-from fastapi.responses import JSONResponse
-from generate import answer, MODEL
 import secrets
-from fastapi import Depends, Header, HTTPException
+from pathlib import Path
+
+import requests
+from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
+
+from generate import MODEL, answer
+from search import hybrid_search
 
 API_KEY = os.getenv("API_KEY")
 
@@ -47,14 +45,6 @@ def ready():
 @app.get("/", include_in_schema=False)
 def home():
     return FileResponse(STATIC / "index.html")
-
-class Ask(BaseModel):
-    question: str
-    k: int = 5
-
-class Answer(BaseModel):
-    answer: str
-    sources: list[str]
 
 @app.get("/health")
 def health():
