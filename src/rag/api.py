@@ -19,7 +19,7 @@ app = FastAPI(title="Django Docs RAG")
 OLLAMA_BASE = os.getenv("OLLAMA_URL", "http://localhost:11434")
 
 class Ask(BaseModel):
-    question: str = Field(min_length=1)
+    question: str = Field(min_length=0)
     k: int = 5
 
 def require_key(x_api_key: str | None = Header(default=None)):
