@@ -1,11 +1,13 @@
-from llama_index.core.retrievers import BaseRetriever
-from llama_index.core.schema import NodeWithScore, TextNode, QueryBundle
-from llama_index.core.query_engine import RetrieverQueryEngine
 from llama_index.core.prompts import PromptTemplate
+from llama_index.core.query_engine import RetrieverQueryEngine
 from llama_index.core.response_synthesizers import get_response_synthesizer
+from llama_index.core.retrievers import BaseRetriever
+from llama_index.core.schema import NodeWithScore, QueryBundle, TextNode
 from llama_index.llms.ollama import Ollama
+
+from generate import MODEL, SYSTEM
 from search import hybrid_search
-from generate import SYSTEM, MODEL
+
 
 class HybridRetriever(BaseRetriever):
     def _retrieve(self, query_bundle: QueryBundle):

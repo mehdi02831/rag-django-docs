@@ -1,11 +1,10 @@
 import json
-from pathlib import Path
-import numpy as np
-from sentence_transformers import SentenceTransformer
 import re
-from rank_bm25 import BM25Okapi
-from sentence_transformers import CrossEncoder
+from pathlib import Path
 
+import numpy as np
+from rank_bm25 import BM25Okapi
+from sentence_transformers import CrossEncoder, SentenceTransformer
 
 IDX = Path(__file__).resolve().parents[2] / "data" / "index"
 _emb = np.load(IDX / "emb.npy")

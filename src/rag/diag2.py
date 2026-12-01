@@ -1,6 +1,7 @@
 from run_eval import load_questions
 from search import hybrid_search, rerank_search
 
+
 def rank(res, item):
     return next((i + 1 for i, x in enumerate(res) if x["source"] in item["sources"]), None)
 

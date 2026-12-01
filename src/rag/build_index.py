@@ -1,5 +1,7 @@
-import json, re
+import json
+import re
 from pathlib import Path
+
 import numpy as np
 from sentence_transformers import SentenceTransformer
 

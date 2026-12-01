@@ -1,6 +1,8 @@
 import json
 from pathlib import Path
+
 from search import dense_search
+
 
 def load_questions():
     lines = Path("eval_set/questions.jsonl").read_text(encoding="utf-8").splitlines()
@@ -27,7 +29,8 @@ def evaluate(retriever, ks=(1, 5, 10)):
 
 if __name__ == "__main__":
     import time
-    from search import dense_search, bm25_search, hybrid_search, rerank_search
+
+    from search import bm25_search, dense_search, hybrid_search, rerank_search
     qs = [q["q"] for q in load_questions() if q["sources"]]
     for name, fn in [("dense", dense_search), ("bm25", bm25_search),
                      ("hybrid", hybrid_search), ("hybrid+rerank", rerank_search)]:

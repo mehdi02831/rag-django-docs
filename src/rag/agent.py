@@ -1,6 +1,9 @@
-import json, os, requests
-from search import hybrid_search
+import os
+
+import requests
+
 from generate import MODEL
+from search import hybrid_search
 
 OLLAMA = os.getenv("OLLAMA_URL", "http://localhost:11434") + "/api/chat"
 MAX_STEPS = 4

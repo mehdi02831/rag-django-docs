@@ -1,10 +1,12 @@
-from langchain_core.retrievers import BaseRetriever
 from langchain_core.documents import Document
-from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import StrOutputParser
+from langchain_core.prompts import ChatPromptTemplate
+from langchain_core.retrievers import BaseRetriever
 from langchain_ollama import ChatOllama
+
+from generate import MODEL, SYSTEM
 from search import hybrid_search
-from generate import SYSTEM, MODEL
+
 
 class HybridRetriever(BaseRetriever):
     k: int = 5

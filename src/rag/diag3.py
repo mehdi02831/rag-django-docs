@@ -1,5 +1,6 @@
 import json
 from pathlib import Path
+
 from generate import answer
 
 CHECK = [

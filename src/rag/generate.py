@@ -1,8 +1,10 @@
-import re, requests
+import os
+import re
+
+import requests
+
 from search import hybrid_search
 
-
-import os
 OLLAMA = os.getenv("OLLAMA_URL", "http://localhost:11434") + "/api/chat"
 MODEL = "qwen3.5:4b"   # use the exact name shown by `ollama list`
 MIN_DENSE = 0.25       # refusal threshold on best dense similarity (tune below)
