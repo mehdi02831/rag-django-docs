@@ -1,0 +1,8 @@
+# CI-only dependencies, pinned to the versions of the first green local run (2026-12-01).
+pytest==9.2.0
+fastapi==0.165.0
+httpx==0.29.0
+requests==2.34.2
+ruff==0.17.6
+pydantic==2.14.4
+starlette==1.10.0
