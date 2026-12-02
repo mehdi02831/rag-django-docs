@@ -119,7 +119,7 @@ measured improvement.
 ## Privacy (RGPD)
 
 - All processing is local: embeddings, the LLM (Ollama), the API and n8n run on the machine.
-- No external API call at query time. Models are downloaded from Hugging Face when the API container first starts, and again if the container is recreated.
+- No external API call at query time. Models are downloaded from Hugging Face on the first start and cached in a Docker volume (`hf_cache`); they are fetched again only if that volume is deleted.
 - The corpus is public documentation; no personal data is ingested.
 - The API does not store questions. n8n keeps execution data locally by default, so
   set a retention policy before using real user questions.
@@ -179,6 +179,24 @@ The language model ran on the Windows host through Ollama, not in the VM.
 ### Limitations of this deployment
 
 - Port 8000 is bound to 127.0.0.1; the public entry is Nginx on 80/443 (self-signed certificate).
-- The embedding and reranking models are downloaded when the container starts; a recreated container needs internet.
+- The embedding and reranking models are downloaded on the first start and kept in the `hf_cache` volume; a start with an empty volume needs internet. The API still contacts the Hugging Face Hub at every start (token warning in the logs); a fully offline start is untested.
 - No monitoring or backups yet.
 - Not measured: `/ask` latency in the VM, boot-to-first-ready timing beyond the 18 s container start.
+
+## CI/CD (GitHub Actions)
+
+On every push to `main` and every pull request: ruff lint and 10 pytest tests (no GPU, model or index needed),
+then a Docker image build. Pushes to `main` publish the image to the GitHub Container Registry
+(`ghcr.io/<owner>/rag-django-docs`, tags `latest` and `sha-<commit>`).
+
+| Measure | Result |
+|---|---|
+| Full pipeline on `main`, cold (lint, tests, image build and push) | 2 min 20 s |
+| Image build step, no cache | 1 min 39 s |
+| Deliberately broken commit (empty question accepted again) | `test` failed after 13 s; image job skipped; run took 17 s |
+
+Cost: free for this public repository (standard runners and public packages are free in GitHub's documentation;
+the Container registry is described as currently free, with a month's notice before any change).
+
+Limits: CI checks the API wiring with fake search and generate modules. It does not run retrieval or
+generation evaluations; they need the index, two models and Ollama. Details: `docs/runbook.md`, section 8.

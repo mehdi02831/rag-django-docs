@@ -47,3 +47,17 @@ Only times taken inside a single command are reported; times that include waitin
 | Stack after a Windows and VM restart, no manual action | both containers up, `/ready` true |
 
 Not measured yet: `/ask` latency, boot-to-first-ready timing.
+
+## Mission 3: CI/CD
+
+| Measure | Result |
+|---|---|
+| First CI run on `main` (commit f006f63): lint, tests, image build and push; cold, no build cache | 2 min 20 s total, success |
+| Image build step in that run | 1 min 39 s, 0% cached |
+| Image tags published | `latest`, `sha-f006f63`; package shown as Public |
+| Deliberately broken commit (empty question allowed again) in a pull request | `test` job failed after 13 s: 1 failed, 9 passed (`test_ask_empty_question_is_rejected`, 200 != 422); whole run 17 s |
+| `image` job on the broken commit | skipped (it needs `test`) |
+| Lint on the broken commit | passed (the break is not a style problem; only the test caught it) |
+| Same lint + tests locally in a container | 10 passed (pytest reported 0.18 s) |
+
+Not measured: the `test` job's own duration, a cached rebuild, pulling the image from the registry on the VM.

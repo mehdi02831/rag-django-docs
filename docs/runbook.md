@@ -60,11 +60,11 @@ curl -s -o /dev/null -w "%{http_code}\n" -H "X-API-Key: $KEY" "http://127.0.0.1:
 | Files in `data/` owned by root | `sudo chown -R "$USER:$USER" data` |
 | Container stays `Exited` after `docker kill` / `docker stop` | Manual stop suspends the restart policy; `scripts/rag.sh start`. A crash (process killed from outside) restarts it by itself |
 | Index build fails with pip/torch errors | Do not build with the VM's Python 3.14; use the container above |
-| Container recreated with no internet | It downloads two models (embedding + reranker) at startup (see limitations) |
+| Start with no internet and an empty `hf_cache` volume | The two models (embedding + reranker) download on first start. `docker compose down` keeps the volume; `down -v` deletes it |
 
 ## 6. Known limitations
 - Port 8000 is bound to 127.0.0.1; the public entry is Nginx on 80/443 (see section 7).
-- The embedding and reranking models are fetched from Hugging Face when the container starts; a recreated container needs internet.
+- The embedding and reranking models are downloaded on the first start and kept in the `hf_cache` volume; a start with an empty volume needs internet. A fully offline start is untested.
 - Backup/restore: not written yet (Mission 5).
 
 ## 7. Reverse proxy, HTTPS and firewall (Mission 2)
@@ -126,3 +126,52 @@ binding `127.0.0.1:8000:8000` in `docker-compose.yml`. Never publish a port with
 | Browser certificate warning | Expected with a self-signed certificate |
 | 429 during tests | Rate limit; wait a second or lower the request rate |
 | `nginx -t` fails | Fix `proxy/default.conf` before `docker compose up -d` |
+
+## 8. CI/CD (Mission 3)
+
+Files: `.github/workflows/ci.yml`, `tests/`, `pyproject.toml`, `requirements-ci.txt`, `scripts/ci-local.sh`.
+
+### What runs
+- Triggers: push to `main`, pull requests, and manual runs.
+- Job `test`: ruff lint, then pytest (10 tests).
+- Job `image` (needs `test`): builds the Docker image. On pushes to `main` it also pushes it to the
+  GitHub Container Registry as `ghcr.io/<owner>/rag-django-docs`, tags `latest` and `sha-<short commit>`.
+  Pull requests build the image but never push it.
+- Permissions are read-only, except `packages: write` in the `image` job.
+- Actions (major tags read from each action's repository on 2026-12-01): checkout v7, setup-python v7,
+  setup-buildx v4, login v4, metadata v6, build-push v7. Python 3.12.
+
+### Run the same checks locally
+```bash
+scripts/ci-local.sh        # lint + tests in a throwaway container (needs only Docker)
+scripts/ci-local.sh fix    # apply ruff's safe fixes first, then review `git diff`
+```
+
+### What the tests prove, and what they do not
+The 10 tests import the real `api.py` with fake `search` and `generate` modules: authentication
+(401 without or with a wrong key), request validation (an empty question returns 422; this is a regression
+test for a duplicate class that once disabled it), response shape, search text truncation, and the
+`/ready` logic with Ollama up, down, or missing the model. They need no model, index, GPU or Ollama.
+They do NOT test retrieval quality (`run_eval.py` needs the index and two models) or answer quality
+(`eval_gen.py` needs Ollama). CI therefore cannot catch a regression in either.
+
+### Pinned CI dependencies
+`requirements-ci.txt` holds the exact versions of the first green run. To update: edit the versions, run
+`scripts/ci-local.sh`, commit. Starlette warns that `httpx` with its test client is deprecated and
+suggests `httpx2`; this has not been acted on.
+
+### Cost (checked in GitHub's documentation, 2026-12-01)
+- Standard GitHub-hosted runners are free for public repositories; larger runners are always charged.
+- GitHub Packages is free for public packages. For the Container registry, storage and bandwidth are
+  described as currently free, with at least a month's notice before any change. Private packages on a free
+  account get 500 MB of storage and 1 GB of monthly transfer.
+- The package showed as Public after the first push. If GitHub changes the policy, the fallback is a local
+  registry container (not built yet).
+
+### Troubleshooting
+| Symptom | Cause / fix |
+|---|---|
+| `test` job red | Read the failing step in the Actions log; reproduce with `scripts/ci-local.sh` |
+| Lint fails on imports | `scripts/ci-local.sh fix`, then review `git diff` |
+| Image push denied | Check `packages: write` in the `image` job and the package's visibility |
+| `image` job skipped | Expected when `test` fails (the job needs it) |
