@@ -4,10 +4,12 @@ from pathlib import Path
 
 import requests
 from fastapi import Depends, FastAPI, Header, HTTPException
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
+from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from pydantic import BaseModel, Field
 
 from generate import MODEL, answer
+from metrics import record
 from search import hybrid_search
 
 API_KEY = os.getenv("API_KEY")
@@ -15,6 +17,7 @@ API_KEY = os.getenv("API_KEY")
 STATIC = Path(__file__).parent / "static"
 
 app = FastAPI(title="Django Docs RAG")
+app.middleware("http")(record)
 
 OLLAMA_BASE = os.getenv("OLLAMA_URL", "http://localhost:11434")
 
@@ -49,6 +52,12 @@ def home():
 @app.get("/health")
 def health():
     return {"status": "ok"}
+
+
+@app.get("/metrics", include_in_schema=False)
+def metrics():
+    # Not public: Nginx answers 404 for /metrics; Prometheus scrapes the API directly.
+    return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
 
 class Passage(BaseModel):
     n: int

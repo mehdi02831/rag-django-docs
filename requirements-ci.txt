@@ -6,3 +6,4 @@ requests==2.34.2
 ruff==0.17.6
 pydantic==2.14.4
 starlette==1.10.0
+prometheus-client==0.26.0

@@ -15,4 +15,4 @@ docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e PYTHONDONTWRITEBYTECO
     echo "ruff ok"
     python -m pytest
     echo "--- versions used ---"
-    pip list --user --format=freeze | grep -i -E "^(pytest|fastapi|httpx|requests|ruff|starlette|pydantic)=="'
+    pip list --user --format=freeze | grep -i -E "^(pytest|fastapi|httpx|requests|ruff|starlette|pydantic|prometheus[_-]client)=="'
