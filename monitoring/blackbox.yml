@@ -1,0 +1,7 @@
+modules:
+  http_2xx:
+    prober: http
+    timeout: 5s
+    http:
+      # Docker blocks IPv6 by default and the prober prefers it: force IPv4.
+      preferred_ip_protocol: "ip4"

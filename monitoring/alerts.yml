@@ -1,0 +1,19 @@
+groups:
+  - name: rag
+    rules:
+      # /ready fails while /health still answers: the API is up and Ollama (or its model) is not.
+      - alert: OllamaUnreachable
+        expr: (probe_success{job="rag-ready"} == 0) and on() (probe_success{job="rag-health"} == 1)
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "API is up but /ready fails: Ollama is unreachable or the model is missing"
+
+      - alert: ApiDown
+        expr: probe_success{job="rag-health"} == 0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "The API does not answer /health"
