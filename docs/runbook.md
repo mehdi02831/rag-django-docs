@@ -175,3 +175,85 @@ suggests `httpx2`; this has not been acted on.
 | Lint fails on imports | `scripts/ci-local.sh fix`, then review `git diff` |
 | Image push denied | Check `packages: write` in the `image` job and the package's visibility |
 | `image` job skipped | Expected when `test` fails (the job needs it) |
+
+## 9. Monitoring (Mission 4)
+
+Files: `src/rag/metrics.py`, `monitoring/` (Prometheus, alert rules, blackbox module, Grafana provisioning and
+dashboard), `docker-compose.yml`, `scripts/alert-test.sh`.
+
+### What runs
+- The API exposes `/metrics` (`prometheus-client` 0.26.0): `rag_http_requests_total{method,route,status}` and the
+  histogram `rag_http_request_duration_seconds`. The `route` label is the matched route template; unknown paths
+  share the label `unmatched`, so scanners cannot create endless label values.
+- Nginx answers 404 for `/metrics` (a test fails if that rule is removed). Prometheus scrapes `api:8000` directly
+  on the Docker network.
+- Prometheus scrapes and evaluates rules every 15 s. The blackbox exporter probes `http://api:8000/health` (the
+  API itself) and `http://api:8000/ready` (the API plus Ollama and the model). IPv4 is forced because Docker
+  blocks IPv6 by default.
+- Grafana (13.3.2 when installed) gets its data source (uid `prometheus`) and its dashboard (`RAG service`,
+  uid `rag-service`, six panels) from files in `monitoring/grafana/`. Nothing is configured by hand.
+- Prometheus, the blackbox exporter and Grafana are pinned by image digest in `docker-compose.yml` (the latest
+  at 2026-12-02).
+- Ports 9090 and 3000 are bound to 127.0.0.1. The Grafana admin password is `GRAFANA_PASSWORD` in `.env`.
+
+### Open the dashboards from Windows
+VirtualBox port forwards cannot reach ports bound to the VM's loopback, so use an SSH tunnel (PowerShell, leave
+it open):
+
+    ssh -N -L 3000:127.0.0.1:3000 -L 9090:127.0.0.1:9090 ubuntu2026
+
+Then open http://127.0.0.1:3000/d/rag-service (user `admin`) and http://127.0.0.1:9090/alerts.
+
+### Alert rules (`monitoring/alerts.yml`)
+| Alert | Condition | For |
+|---|---|---|
+| OllamaUnreachable | the `/ready` probe fails while the `/health` probe succeeds | 30 s |
+| ApiDown | the `/health` probe fails | 30 s |
+
+30 s is a demo value; a real deployment would wait longer. There is no Alertmanager, so nothing is notified.
+
+### Test the alert
+    scripts/alert-test.sh 2>&1 | tee ~/alert-test.log
+
+Quit Ollama on Windows and press Enter; wait for `firing`; press Enter and then start Ollama. Results are in
+`docs/measurements.md`.
+
+### Rebuild Grafana from the files
+    docker compose rm -sf grafana
+    docker volume rm "$(docker volume ls --format '{{.Name}}' | grep grafana_data)"
+    docker compose up -d grafana
+
+### Troubleshooting
+| Symptom | Cause / fix |
+|---|---|
+| A target shows `down` right after start | The first scrape takes up to about 30 s; check again |
+| Probe errors about IPv6 | Keep `preferred_ip_protocol: "ip4"` in `monitoring/blackbox.yml` |
+| `/metrics` reachable through Nginx | The `location ^~ /metrics` block in `proxy/default.conf` is missing |
+| The dashboard graphs show no data for requests | Only non-probe traffic is plotted; send a few requests through Nginx |
+| Changed `GRAFANA_PASSWORD` but the old login still works | Probably the password is applied only when Grafana's database is created (unverified); rebuild the volume as above |
+
+## 10. Second disk for Docker data
+
+Why: the root disk (24.5 GB) was down to 2.1 GB free after the monitoring images and volumes were added.
+
+Layout:
+- A second virtual disk, 20 GB (VDI, dynamically allocated), is `/dev/sdb`; `sdb1` is ext4 with label
+  `dockerdata`, mounted on `/mnt/data` through `/etc/fstab` (by UUID, `nofail`).
+- `/var/lib/docker` and `/var/lib/containerd` are bind mounts of `/mnt/data/docker` and `/mnt/data/containerd`
+  (fstab, `nofail`, `x-systemd.requires-mounts-for=/mnt/data`).
+- Drop-ins `docker.service.d/10-data-disk.conf` and `containerd.service.d/10-data-disk.conf` set
+  `RequiresMountsFor`, so Docker does not start on an empty folder when a mount is missing.
+
+Scripts (in `scripts/setup/`, run in this order):
+1. `06-data-disk.sh`: partitions, formats and mounts the disk. It refuses a disk that is not empty or that holds `/`.
+2. `07-move-docker.sh`: stops Docker, copies both folders with `rsync -aHAXSx`, verifies with a dry run (expect 0
+   differences), renames the old folders to `*.old`, switches the mounts and starts Docker.
+3. After a reboot test: `08-remove-old-docker.sh` deletes the `*.old` folders after a typed `DELETE`.
+
+Notes:
+- `du` on `/var/lib/docker` while containers run overstates its size (it showed 3.6 GB; the copy was 627 MB).
+  `/var/lib/containerd` was 6.96 GB.
+- The last line of `07-move-docker.sh` failed after the switch had completed (probably `findmnt` with two paths;
+  not confirmed). It was split into two calls. The switch itself was verified afterwards.
+- Restoring a VirtualBox snapshot taken before the second disk was attached returns the VM to the old layout and
+  detaches the disk.

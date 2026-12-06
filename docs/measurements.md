@@ -61,3 +61,35 @@ Not measured yet: `/ask` latency, boot-to-first-ready timing.
 | Same lint + tests locally in a container | 10 passed (pytest reported 0.18 s) |
 
 Not measured: the `test` job's own duration, a cached rebuild, pulling the image from the registry on the VM.
+
+## Mission 4: monitoring
+
+| Measure | Result |
+|---|---|
+| Tests after adding `/metrics` | 15 passed locally (10 existing + 5 new); CI image job for that commit: 1 min 27 s, cold |
+| `/metrics` direct on the API's loopback port / through Nginx | 200 / 404 |
+| Prometheus targets (prometheus, rag-api, rag-health, rag-ready) | all up; both probes 1 |
+| Memory after start (`docker stats`) | Grafana 525 MiB, API 416 MiB, Prometheus 92 MiB, blackbox 21 MiB, Nginx 7 MiB |
+| Disk cost of the three monitoring images | free space fell from 5.8 GB to 3.3 GB; the images' sizes add up to 2.48 GB |
+| Fault test, Ollama quit on Windows (two runs): failed probe visible | 4 s, 4 s |
+| Alert pending | 12 s, 8 s |
+| Alert firing | 41 s, 41 s (30 s `for:` + probe and evaluation cycles) |
+| `ApiDown` during the tests | did not fire |
+| Recovery, run 2: probe succeeds again / alert clears | 6 s / 17 s after pressing Enter; Ollama was already reachable at the first poll, so these are lower bounds |
+| Resolution of these numbers | about 15 s (scrape interval) plus the delay of pressing Enter |
+| Grafana volume deleted and recreated | data source (uid `prometheus`) and dashboard (6 panels) came back with no manual step |
+| Dashboard in a browser through an SSH tunnel | confirmed by the user: all panels and both pages displayed as described |
+| Reboot with monitoring | five containers up with no manual action; Prometheus history kept (192 to 223 samples over 3 days); dashboard still provisioned |
+
+## Disk: second virtual disk for Docker data
+
+| Measure | Result |
+|---|---|
+| Root disk free before / after the move and deletion of the old folders | 2.1 GB / 9.0 GB (24.5 GB disk, 61% used) |
+| Data moved | 627 MB (`/var/lib/docker`) + 6.96 GB (`/var/lib/containerd`) |
+| Copy verification | 0 differences for both folders (rsync dry run) |
+| Old folders deleted | 602 MB + 6.4 GB |
+| Reboot after the move | both bind mounts and the drop-in dependencies active; Docker and all five containers up with no manual action |
+| `/mnt/data` after the move | 6.9 GB used, 12 GB free |
+
+Not measured: `/ask` latency, boot-to-first-ready timing, the exact start time of the move.

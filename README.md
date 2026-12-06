@@ -180,7 +180,7 @@ The language model ran on the Windows host through Ollama, not in the VM.
 
 - Port 8000 is bound to 127.0.0.1; the public entry is Nginx on 80/443 (self-signed certificate).
 - The embedding and reranking models are downloaded on the first start and kept in the `hf_cache` volume; a start with an empty volume needs internet. The API still contacts the Hugging Face Hub at every start (token warning in the logs); a fully offline start is untested.
-- No monitoring or backups yet.
+- No backups yet (Mission 5). Alerts are visible in Prometheus and Grafana only; nothing is notified.
 - Not measured: `/ask` latency in the VM, boot-to-first-ready timing beyond the 18 s container start.
 
 ## CI/CD (GitHub Actions)
@@ -200,3 +200,21 @@ the Container registry is described as currently free, with a month's notice bef
 
 Limits: CI checks the API wiring with fake search and generate modules. It does not run retrieval or
 generation evaluations; they need the index, two models and Ollama. Details: `docs/runbook.md`, section 8.
+
+## Monitoring (Prometheus, Grafana)
+
+The API exposes request count and latency at `/metrics` (Nginx returns 404 for it). Prometheus scrapes it and
+probes `/health` and `/ready`; Grafana shows a six-panel dashboard provisioned from files. An alert fires when
+`/ready` fails while `/health` still answers, which means Ollama is down.
+
+| Measure (Ollama quit on purpose, two runs) | Result |
+|---|---|
+| Failed probe visible in Prometheus | 4 s, 4 s |
+| Alert pending / firing | 12 s and 8 s / 41 s and 41 s |
+| `ApiDown` fired | no |
+| After restarting Ollama: probe succeeds / alert clears | 6 s / 17 s (lower bounds) |
+
+Resolution is about 15 s (the scrape interval). Limits: requests rejected by Nginx's rate limit (429) never reach
+the API, so API metrics undercount them; the 30 s alert delay is a demo value; there is no Alertmanager, so
+nothing is notified; Prometheus and Grafana listen on the VM's loopback only and are reached through an SSH
+tunnel (`docs/runbook.md`, section 9). Docker's data lives on a second virtual disk (section 10).
