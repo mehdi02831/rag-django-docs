@@ -7,3 +7,7 @@ n8n_backup.tgz
 proxy/certs/
 .pytest_cache/
 .ruff_cache/
+.terraform/
+*.tfstate
+*.tfstate.*
+crash.log
