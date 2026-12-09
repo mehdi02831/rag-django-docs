@@ -257,3 +257,86 @@ Notes:
   not confirmed). It was split into two calls. The switch itself was verified afterwards.
 - Restoring a VirtualBox snapshot taken before the second disk was attached returns the VM to the old layout and
   detaches the disk.
+
+## 11. Backups, AWS Emulator and OpenTofu (Mission 5)
+
+Scripts: `scripts/setup/09-aws-cli.sh`, `scripts/setup/10-aws-emulator.sh`, `scripts/emulator.sh`,
+`scripts/backup.sh`, `scripts/restore.sh`, `scripts/backup-test.sh`, `scripts/s3-probe.sh`,
+`scripts/iac-test.sh`; configuration in `infra/`.
+
+### Read this first
+- The AWS Emulator keeps everything in memory and deletes it when it stops (its user guide says so). An idle
+  timeout, an emulator restart or a VM reboot empties it. A bucket left running overnight was gone the next
+  afternoon (cause not confirmed: idle timeout or VM restart), and the infrastructure test restarts the emulator
+  on purpose. So the emulator copy of a backup rehearses the mechanics; it is not safekeeping.
+- The durable copy is the local archive in `/mnt/data/backups` (the newest 5 are kept; the cleanup was never
+  exercised). It lives on the VM's second disk, so it does not survive losing the VM or that disk. There is no
+  off-machine copy; that would need storage outside the free, no-card setup.
+- The emulator is for building and testing. It is not a security test: it does not evaluate IAM policies the way
+  AWS does. It listens on 127.0.0.1:9297 only and has one account (000000000000).
+- It generates new credentials and a new certificate at every start, in `~/.aws/emulator/9297/`. Load them into a
+  shell with `eval "$(scripts/emulator.sh env)"`, which also unsets real AWS credentials. Never put real AWS
+  credentials on this machine.
+
+### Install
+    scripts/setup/09-aws-cli.sh        # AWS CLI v2 for the current user (~/.local/bin), AWS's own installer
+    scripts/setup/10-aws-emulator.sh   # emulator Debian package, signature checked
+
+`10-aws-emulator.sh` aborts unless AWS's signing key fingerprint equals the published
+`98BC F336 A3BE 53B7 34E9 67C5 2E5B F49B D940 F624`, verifies the package signature, installs it, and turns
+telemetry off in `~/.aws/emulator/config.toml`.
+
+Version pin: the versioned file names built from `versions.json` returned 403 for the 15 highest versions, so the
+script installed `latest/` (that package grew from 246 MB to 288 MB in one day). The installed build is
+`1.0.1105`, release date 2026.12.06, commit `bcaf1c4dd59b5d7a6a050810977396ac99a64c25`, package sha256
+`074d226aea1cfe89d5c26ec0a62015e80f0feeee448e4f41835beb34665be18d`. Check with `aws-emulator -v`.
+
+OpenTofu (v1.13.11, MPL-2.0; Terraform has been under the BUSL 1.1 licence since 1.6.0) is installed with its
+standalone installer, which per its documentation verifies downloads with cosign or GnuPG (GnuPG was present):
+
+    curl --proto '=https' --tlsv1.2 -fsSL https://get.opentofu.org/install-opentofu.sh -o install-opentofu.sh
+    chmod +x install-opentofu.sh        # read it first
+    sudo -v                             # a separate step, so the password prompt cannot swallow other input
+    ./install-opentofu.sh --install-method standalone
+    rm -f install-opentofu.sh
+
+It put `tofu` in `/usr/local/bin`.
+
+### Use
+    scripts/emulator.sh start|stop|status|env    # idle timeout 7200 s; EMULATOR_IDLE_TIMEOUT=28800 for longer
+    scripts/backup.sh                            # local copy in /mnt/data/backups + upload to the emulator
+    scripts/restore.sh s3|local [archive|latest] [target-dir]
+    scripts/backup-test.sh                       # backup, both restores, corrupted-archive test
+    scripts/s3-probe.sh                          # which S3 calls and settings the emulator accepts
+    scripts/iac-test.sh                          # OpenTofu plan/apply, idempotence, recovery after a restart
+
+The backup holds `data/index` and `eval_set` plus a `MANIFEST.sha256` of every file. There are no saved
+evaluation result files in this repository, so none are backed up. `restore.sh` extracts into a staging folder
+(default `~/restore-staging/<archive>`), refuses a non-empty target, checks the archive's sha256 before extracting
+and every file against the manifest afterwards. It never writes into `data/index`. Copying a restored index into
+place yourself is not scripted and was not tested.
+
+### OpenTofu (`infra/`)
+- `main.tf` creates the bucket `rag-backups` with a tag, versioning, default encryption (AES256), a public-access
+  block and a lifecycle rule (objects under `backups/` expire after 30 days).
+- The provider (hashicorp/aws 6.75.0, constraint `~> 6.0`, pinned by `.terraform.lock.hcl`) skips the credential,
+  account-ID and metadata checks, uses path-style addressing and points the S3 endpoint at 127.0.0.1:9297. No key
+  is in the code: credentials and the certificate come from the environment that `scripts/emulator.sh env` sets.
+- The state file `infra/terraform.tfstate` is local and ignored by Git. The emulator loses everything when it
+  stops, so after a restart the next plan shows 5 resources to add; applying re-creates them.
+- `infra/.terraform` (the provider) takes 778 MB.
+
+    eval "$(scripts/emulator.sh env)"
+    tofu -chdir=infra init
+    tofu -chdir=infra plan
+    tofu -chdir=infra apply
+
+### Troubleshooting
+| Symptom | Cause / fix |
+|---|---|
+| "emulator is not running" | `scripts/emulator.sh start` (it also stops by itself after the idle timeout) |
+| `aws: command not found` | `export PATH="$HOME/.local/bin:$PATH"` |
+| Certificate or 403 errors | The environment from an earlier start is stale; run `eval "$(scripts/emulator.sh env)"` after every start |
+| `iac-test.sh` stops: bucket already exists | Something other than OpenTofu created it; remove it (`aws s3 rb s3://rag-backups --force`) if its contents do not matter |
+| Buckets and objects are gone | Expected after a stop, idle timeout or reboot: `tofu apply`, then restore from the local copy |
+| 403 on the versioned `.deb` | See "Version pin" above; install `latest/` and record the version and sha256 |

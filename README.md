@@ -180,7 +180,7 @@ The language model ran on the Windows host through Ollama, not in the VM.
 
 - Port 8000 is bound to 127.0.0.1; the public entry is Nginx on 80/443 (self-signed certificate).
 - The embedding and reranking models are downloaded on the first start and kept in the `hf_cache` volume; a start with an empty volume needs internet. The API still contacts the Hugging Face Hub at every start (token warning in the logs); a fully offline start is untested.
-- No backups yet (Mission 5). Alerts are visible in Prometheus and Grafana only; nothing is notified.
+- Backups are a rehearsal in the AWS Emulator (memory only) plus a local copy on the same VM; there is no off-machine copy (see Backups). Alerts are visible in Prometheus and Grafana only; nothing is notified.
 - Not measured: `/ask` latency in the VM, boot-to-first-ready timing beyond the 18 s container start.
 
 ## CI/CD (GitHub Actions)
@@ -218,3 +218,21 @@ Resolution is about 15 s (the scrape interval). Limits: requests rejected by Ngi
 the API, so API metrics undercount them; the 30 s alert delay is a demo value; there is no Alertmanager, so
 nothing is notified; Prometheus and Grafana listen on the VM's loopback only and are reached through an SSH
 tunnel (`docs/runbook.md`, section 9). Docker's data lives on a second virtual disk (section 10).
+
+## Backups and infrastructure as code (AWS Emulator, OpenTofu)
+
+`scripts/backup.sh` archives the index and the evaluation set with a checksum manifest, keeps a local copy in
+`/mnt/data/backups` and uploads one to an S3 bucket in the AWS Emulator. `scripts/restore.sh` restores either copy
+into a staging folder after checking the archive's sha256 and every file. The bucket and its settings are defined in
+OpenTofu (`infra/main.tf`).
+
+| Measure | Result |
+|---|---|
+| Backup / restore from the emulator / restore from the local copy | 4 s / 3 s / under 1 s; files identical to the live ones |
+| Corrupted archive | refused, nothing extracted |
+| Applying the OpenTofu code twice | second plan: No changes; second apply: 0 added, 0 changed, 0 destroyed |
+| After an emulator restart (everything lost) | plan: 5 to add; apply and a new backup and restore worked (68 s) |
+
+Limits: the emulator keeps data in memory only, so its copy of a backup disappears when it stops, idles out or the
+VM reboots. The local copy sits on the same VM, so there is no off-machine backup. The emulator is a test tool, not
+a security test. Details: `docs/runbook.md`, section 11.

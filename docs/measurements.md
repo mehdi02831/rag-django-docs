@@ -93,3 +93,25 @@ Not measured: the `test` job's own duration, a cached rebuild, pulling the image
 | `/mnt/data` after the move | 6.9 GB used, 12 GB free |
 
 Not measured: `/ask` latency, boot-to-first-ready timing, the exact start time of the move.
+
+## Mission 5: backups, AWS Emulator, OpenTofu
+
+| Measure | Result |
+|---|---|
+| Emulator install | version 1.0.1105; AWS key fingerprint matched; gpg: Good signature from "SSM Publishing" |
+| Smoke test | account 000000000000; listening on 127.0.0.1 only; 20 MiB multipart upload and download identical (sha256) |
+| Emulator memory | 377 MiB right after start; 450 MiB after the 20 MiB round trip (its guide says about 160 MiB idle) |
+| S3 probe (16 reads, 5 settings) | 9 reads OK; 7 answered with AWS's normal "not configured" errors; 0 NotImplemented; the 5 settings were accepted and read back correctly; temporary bucket deleted |
+| Backup archive | 4 files (index and evaluation questions), 9,311,555 bytes; backup (local copy and emulator upload) 4 s |
+| Restore from the emulator / from the local copy | 3 s / under 1 s; checksums ok; `diff -r` identical to the live files |
+| Corrupted archive (one byte changed) | refused by the sha256 check; nothing extracted |
+| Whole backup test | 7 s |
+| OpenTofu apply of 5 resources / recovery apply after an emulator restart | 66 s / 68 s |
+| Idempotence | second plan: No changes (exit code 0); second apply: 0 added, 0 changed, 0 destroyed |
+| After an emulator restart | 0 buckets; plan shows 5 to add; apply restores all five settings; backup and restore work again |
+| Infrastructure test | 20 of 20 checks passed in 225 s |
+| Disk cost | AWS provider 6.75.0: `infra/.terraform` is 778M according to `du`; root free space fell from 7.2 GB to 6.4 GB |
+| Restore from the local copy with the emulator stopped | passed: restored from the local copy with the emulator stopped, files identical to the live files |
+
+Not measured: behaviour of the emulator over long periods, a restore into the live `data/index`, the cleanup of old
+local backups, why an apply of 5 small resources takes about a minute.
