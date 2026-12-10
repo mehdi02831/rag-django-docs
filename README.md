@@ -6,6 +6,39 @@ leaves the machine at query time. Every answer lists the passages it was built f
 
 Tested on one machine (Windows, 16 GB RAM, RTX 5060 with 8 GB VRAM). All timings below come from it.
 
+## DevOps deployment at a glance
+
+The service runs on an Ubuntu 26.04 VM (VirtualBox, NAT; Ollama stays on the Windows host). Every row below is a
+measurement from this repository's own runs; the model ran on the Windows host, so no timing here includes model speed.
+
+| Area | What was built | Measured |
+|---|---|---|
+| Run as a server | Docker Compose stack, index built in a python:3.12 container, `scripts/rag.sh` | About 12 min 20 s of hands-off build steps (26 s + 7 min 42 s + 4 min 12 s). A killed process restarted by itself. After a reboot the container was up 18 s after boot (one run) |
+| Reverse proxy and HTTPS | Nginx, self-signed certificate, security headers, rate limit, ufw | Listening ports 22, 80, 443; the API on loopback only. `/ask` without the key: 401. 30 quick requests: 12 x 200, 18 x 429 |
+| CI/CD | GitHub Actions: ruff, 15 pytest tests, image build and push to GHCR (public) | Cold pipeline 2 min 20 s (10 tests at the time). A deliberately broken commit failed in 13 s and the image job was skipped |
+| Monitoring | Prometheus, blackbox exporter, Grafana with a provisioned dashboard, alert rules | Ollama quit on purpose: alert firing 41 s later (two runs); cleared at least 17 s after restart. Prometheus history survived a reboot |
+| Second disk | Docker data moved to a 20 GB virtual disk, bind-mounted | Root free space 2.1 GB to 9.0 GB; copy verified with 0 differences; reboot-tested |
+| Backups and infrastructure as code | Backup and restore scripts, AWS Emulator, OpenTofu bucket | Backup 4 s; restore 3 s (emulator) and under 1 s (local); a corrupted archive was refused. Second apply: 0 added, 0 changed, 0 destroyed. Recovery apply after an emulator restart: 68 s |
+
+Where things are: `scripts/setup/` (numbered setup scripts 01 to 10), `scripts/` (start, backup, restore, test and
+probe scripts), `proxy/`, `monitoring/`, `infra/`, `.github/workflows/ci.yml`, `tests/`, `docs/runbook.md`
+(install, start, test, back up, restore, troubleshoot), `docs/measurements.md` (all numbers) and `docs/TRACKER.md`
+(status of the whole project).
+
+### Honest limitations (all in one place)
+- One VM on a Windows host behind NAT; most timings are single runs, and alert timings have about 15 s resolution.
+- Backups: the emulator keeps data in memory only, and the local copy sits on the same VM. There is no off-machine
+  backup. The emulator is a test tool and is not a security test.
+- The certificate is self-signed and HSTS is short on purpose. Alerts are only visible in Prometheus and Grafana;
+  there is no Alertmanager, and the 30 s alert delay is a demo value.
+- Nginx rate-limits by client IP; behind NAT all Windows traffic shares one bucket, and rejected (429) requests never
+  reach the API's metrics.
+- CI checks the API wiring with fake search and generate modules. Retrieval and answer quality (`run_eval.py`,
+  `eval_gen.py`) are not run in CI.
+- GitHub Actions are pinned by major version tag, not by commit hash. Container images are pinned by digest.
+- The API skips authentication if `API_KEY` is unset; the compose file refuses to start without it.
+- Not measured: `/ask` latency in the VM, a restore into the live `data/index`, long-running behaviour of the emulator.
+
 ## Architecture
 
     Django docs (.txt) -> paragraph chunking (~1000 chars, release notes excluded, 5,550 chunks)

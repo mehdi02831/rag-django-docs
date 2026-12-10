@@ -65,7 +65,7 @@ curl -s -o /dev/null -w "%{http_code}\n" -H "X-API-Key: $KEY" "http://127.0.0.1:
 ## 6. Known limitations
 - Port 8000 is bound to 127.0.0.1; the public entry is Nginx on 80/443 (see section 7).
 - The embedding and reranking models are downloaded on the first start and kept in the `hf_cache` volume; a start with an empty volume needs internet. A fully offline start is untested.
-- Backup/restore: not written yet (Mission 5).
+- Backups: see section 11. The emulator copy is memory-only, the local copy is on the same VM, and there is no off-machine copy.
 
 ## 7. Reverse proxy, HTTPS and firewall (Mission 2)
 
