@@ -35,7 +35,7 @@ never shown.
 - The emulator loses everything on stop or idle; versioned downloads returned 403, so `latest` is pinned by sha256.
 
 ## Unconfirmed or not done
-- VirtualBox snapshots mission4-done, mission5-iac-ok, mission5-done: never shown to me, check the Snapshots tab.
+- VirtualBox snapshots: the user confirmed on 2026-12-10 that they are taken (which names was not listed).
 - Not measured: `/ask` latency in the VM, a restore into the live data/index, long emulator runs.
 - No off-machine backup, no Alertmanager, no build cache in CI, Actions not pinned by commit hash, optional kind/k3s and Helm not started.
 
