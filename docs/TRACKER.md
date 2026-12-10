@@ -17,7 +17,7 @@ never shown.
 - Setup phases 1 to 4: basics, Git and GitHub SSH key, SSH server and VS Code Remote-SSH, Docker Engine and Compose.
 - Mission 1 (server): index build 7 min 42 s, image build 4 min 12 s; crash restart works; reboot brings the stack back.
 - Mission 2 (Nginx, HTTPS, ufw): only 22/80/443 listen, API on loopback; fingerprint of the certificate matched from Windows.
-- Mission 3 (CI/CD): pipeline 2 min 20 s; a broken commit failed in 13 s with the image job skipped.
+- Mission 3 (CI/CD): 11 green runs on main, 1 min 53 s to 2 min 22 s (median 2 min 14 s); a broken commit failed in 13 s with the image job skipped.
 - Mission 4 (monitoring): alert firing 41 s after Ollama quit (two runs); dashboard rebuilt from files; reboot kept history.
 - Second disk: Docker data moved (0 differences), reboot-tested, old folders deleted (root 2.1 GB to 9.0 GB free).
 - Mission 5 (backups and IaC): backup 4 s, restores verified, corrupted archive refused, OpenTofu idempotent (0/0/0), recovery after an emulator restart 68 s.
@@ -35,7 +35,7 @@ never shown.
 - The emulator loses everything on stop or idle; versioned downloads returned 403, so `latest` is pinned by sha256.
 
 ## Unconfirmed or not done
-- Snapshots mission4-done, mission5-iac-ok, mission5-done; the CI results of the docs-only commits.
+- VirtualBox snapshots mission4-done, mission5-iac-ok, mission5-done: never shown to me, check the Snapshots tab.
 - Not measured: `/ask` latency in the VM, a restore into the live data/index, long emulator runs.
 - No off-machine backup, no Alertmanager, no build cache in CI, Actions not pinned by commit hash, optional kind/k3s and Helm not started.
 

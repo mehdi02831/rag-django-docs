@@ -115,3 +115,13 @@ Not measured: `/ask` latency, boot-to-first-ready timing, the exact start time o
 
 Not measured: behaviour of the emulator over long periods, a restore into the live `data/index`, the cleanup of old
 local backups, why an apply of 5 small resources takes about a minute.
+
+## CI history (GitHub Actions run list, read on 2026-12-10)
+
+| Measure | Result |
+|---|---|
+| Runs on `main` | 11, all green (commits f006f63 to 8715003), 1 min 53 s to 2 min 22 s each, median 2 min 14 s |
+| Pull request with the deliberately broken commit | failed, 17 s in total |
+| Latest image build (docs-only commit 8715003) | 1 min 27 s, 0% cached |
+
+Every push, including docs-only ones, runs the whole pipeline: no path filter and no build cache are configured.
